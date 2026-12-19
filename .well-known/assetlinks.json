@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.bonira.muhasebe",
+    "sha256_cert_fingerprints": ["05:9E:2F:D2:D4:55:21:8F:C3:67:B0:DD:01:70:70:1B:3C:90:B1:2C:1A:22:E8:D4:89:DB:71:F1:6E:44:5A:3E"]
+  }
+}]
