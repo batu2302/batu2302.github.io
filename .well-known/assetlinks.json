@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "com.bonira.muhasebe",
-        "sha256_cert_fingerprints": ["8F:09:0C:65:B5:F9:77:D3:83:35:F4:A5:22:41:04:AB:3D:EE:86:6F:B2:5A:C4:A5:AE:01:FB:E2:98:C2:9D:94"]
+        "sha256_cert_fingerprints": ["F9:F8:45:66:C5:A4:8E:B0:63:BE:0D:31:19:48:88:1F:30:F1:81:B9:80:DA:CD:DF:03:C7:1F:AD:7E:E4:94:18"]
       }
     }]
