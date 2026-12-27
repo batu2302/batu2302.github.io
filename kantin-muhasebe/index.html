@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kantin muhasebe</title>
+<meta name="claude:search" content="Kantin için basit muhasebe uygulaması. Günlük satış toplamı, kira, mal alımı ve diğer giderler girilir; ay sonu net kâr otomatik hesaplanır. Büyük yazılı, telefona uygun, internetsiz çalışan yeşil temalı bir gelir gider defteri.">
+<meta name="description" content="Kantin için aylık muhasebe: günlük satış, kira, mal alımı ve diğer giderler; net kâr otomatik hesaplanır.">
+<meta name="theme-color" content="#1f7a4c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--h:150;--s:60%;--bg:hsl(var(--h) 30% 95%);--card:#fff;--ink:#17202e;--mut:#5a6473;--line:hsl(var(--h) 20% 84%);--acc:hsl(var(--h) var(--s) 29%);--soft:hsl(var(--h) 45% 92%);--on:#fff;--good:#11743a;--bad:#c0261c;--badbg:#fdeceb;color-scheme:light}
+:root[data-dark="1"]{--bg:hsl(var(--h) 18% 8%);--card:hsl(var(--h) 15% 13%);--ink:#eef1f6;--mut:#a6b0be;--line:hsl(var(--h) 12% 24%);--acc:hsl(var(--h) var(--s) 62%);--soft:hsl(var(--h) 25% 20%);--on:#0d1117;--good:#5fd68b;--bad:#ff8a80;--badbg:#3a1d1b;color-scheme:dark}
+:root[data-accent="mavi"]{--h:220;--s:70%}:root[data-accent="mor"]{--h:265;--s:60%}:root[data-accent="turuncu"]{--h:24;--s:80%}:root[data-accent="kahve"]{--h:26;--s:45%}:root[data-accent="gri"]{--h:215;--s:12%}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:660px;margin:0 auto;padding:0 14px 110px;display:flex;flex-direction:column;gap:14px}
+h2{margin:0;font-size:1.15rem}
+button,input,select{font:inherit;color:inherit}
+button{min-height:48px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer}
+button.primary,button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:700}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{width:100%;min-width:0;min-height:48px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.good{color:var(--good)}.bad{color:var(--bad)}.note{color:var(--mut);font-size:.9rem;margin:0}
+.total{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px}
+.total strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.warn{background:var(--badbg);color:var(--bad);border-radius:10px;padding:10px 12px;font-weight:600;margin:0}
+header{margin:0 -14px;padding:calc(16px + env(safe-area-inset-top)) 14px 16px;background:var(--acc);color:var(--on);display:flex;flex-direction:column;gap:10px}
+h1{margin:0;font-size:1.35rem}.months{display:flex;align-items:center;justify-content:space-between;gap:8px}.months strong{font-size:1.25rem}
+.months button{background:transparent;border-color:currentColor;color:inherit;min-width:56px;font-size:1.4rem}
+.big{font-size:2.4rem;font-weight:800;line-height:1.1;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 8.5rem 3.2rem;gap:8px;align-items:center}.row button{padding:0}
+.row .lbl{display:flex;flex-direction:column;min-width:0}.row .lbl small{color:var(--mut);font-size:.85rem;overflow-wrap:anywhere}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.form label{font-size:.9rem;color:var(--mut);display:flex;flex-direction:column;justify-content:flex-end;gap:2px}.form label>*{color:var(--ink);font-size:1.0625rem}.wide{grid-column:1/-1}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1;max-width:160px;padding:6px 2px;font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Kantin muhasebe</h1>
+  <div class="months" id="months"><button id="prev" aria-label="Önceki ay">‹</button><strong id="month"></strong><button id="next" aria-label="Sonraki ay">›</button></div>
+</header>
+<p class="note" id="status" role="status">Yükleniyor…</p>
+<div id="view" style="display:contents"></div>
+</main>
+<nav class="tabs" id="tabs"></nav>
+<script>
+const TL=new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'});
+const $=id=>document.getElementById(id);
+const TABS={ozet:'Özet',satis:'Satış',gider:'Gider',ayar:'Ayarlar'};
+const CATS={mal:'Mal alımı / tedarikçi',fatura:'Elektrik, su, doğalgaz',personel:'Personel',kira:'Kira',diger:'Diğer'};
+const P='kantin-';
+const blank=()=>({sales:{},exp:[],fixed:[{n:'Kira',v:''},{n:'Personel maaşı',v:''}]});
+
+function num(s){
+  s=String(s??'').replace(/[^\d.,-]/g,'');
+  if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+  else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  const n=parseFloat(s);return Number.isFinite(n)?n:0;
+}
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+const dayKey=d=>key(d)+'-'+pad(d.getDate());
+const shift=(d,k)=>new Date(d.getFullYear(),d.getMonth()+k,1);
+const monthName=d=>d.toLocaleDateString('tr-TR',{month:'long',year:'numeric'});
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const dayName=s=>parseDay(s).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+const dayShort=s=>parseDay(s).toLocaleDateString('tr-TR',{day:'numeric',month:'short'});
+const lastDay=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+function defaultDay(){const t=new Date();return key(t)===key(date)?dayKey(t):key(date)+'-01'}
+function inMonth(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&s.slice(0,7)===key(date)}
+
+function sums(m){
+  const sales=Object.values(m.sales).reduce((s,v)=>s+num(v),0);
+  const days=Object.values(m.sales).filter(v=>num(v)!==0).length;
+  const cat={};Object.keys(CATS).forEach(c=>cat[c]=0);
+  m.exp.forEach(e=>cat[e.c in cat?e.c:'diger']+=num(e.v));
+  const vari=Object.values(cat).reduce((s,v)=>s+v,0),fixed=m.fixed.reduce((s,r)=>s+num(r.v),0);
+  return {sales,days,cat,vari,fixed,exp:vari+fixed,net:sales-vari-fixed};
+}
+
+let date=shift(new Date(),0),data=null,template=null,store=null,tab='ozet',timer=null,dirty=null,chain=Promise.resolve(),seq=0;
+let set={accent:'yesil',mode:'auto',size:'buyuk'},setReady=false;
+let sf={d:'',v:''},ef={d:'',c:'mal',n:'',v:''};
+
+function theme(){
+  const r=document.documentElement;
+  const dark=set.mode==='dark'||(set.mode==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);
+  r.dataset.dark=dark?'1':'0';r.dataset.accent=set.accent;
+  r.style.fontSize={normal:'16px',buyuk:'18px',cok:'20px'}[set.size]||'18px';
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+
+async function openStore(){
+  try{localStorage.setItem(P+'test','1');localStorage.removeItem(P+'test');
+    return {where:'Bilgiler yalnızca bu telefonda saklanır.',
+      async get(k){const s=localStorage.getItem(P+k);return s?JSON.parse(s):null},
+      async set(k,v){localStorage.setItem(P+k,JSON.stringify(v))}};
+  }catch(e){
+    const mem={};
+    return {where:'Önizleme: bilgiler kalıcı kaydedilmez.',async get(k){return mem[k]?JSON.parse(mem[k]):null},async set(k,v){mem[k]=JSON.stringify(v)}};
+  }
+}
+function write(k,v){
+  const copy=JSON.parse(JSON.stringify(v));
+  const p=chain.then(()=>store.set(k,copy));
+  chain=p.then(()=>{$('status').textContent='Kaydedildi. '+store.where},()=>{$('status').textContent='Kaydedilemedi. Bir değeri yeniden girip tekrar deneyin.'});
+  return p;
+}
+function flush(){
+  clearTimeout(timer);
+  if(dirty){const {k,v}=dirty;dirty=null;write(k,v).catch(()=>{})}
+  return chain;
+}
+function changed(){
+  dirty={k:key(date),v:data};$('status').textContent='Kaydediliyor…';
+  clearTimeout(timer);timer=setTimeout(flush,700);totals();
+}
+
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function card(title,...kids){return el('section',{className:'card'},el('h2',{textContent:title}),...kids)}
+function button(text,fn,cls){const b=el('button',{type:'button',textContent:text,className:cls||''});b.onclick=()=>fn(b);return b}
+function confirmButton(text,ask,fn,cls){
+  let armed=false,t;
+  return button(text,b=>{
+    if(!armed){armed=true;b.textContent=ask;t=setTimeout(()=>{armed=false;b.textContent=text},4000);return}
+    clearTimeout(t);armed=false;b.textContent=text;fn(b);
+  },cls);
+}
+function input(obj,f,label,money,save=true){
+  const e=el('input',{value:obj[f]??'',ariaLabel:label});
+  if(money){e.inputMode='decimal';e.placeholder='0'}
+  e.oninput=()=>{obj[f]=e.value;if(save)changed()};return e;
+}
+function dayInput(obj){
+  const e=el('input',{type:'date',value:obj.d,ariaLabel:'Tarih',min:key(date)+'-01',max:key(date)+'-'+pad(lastDay(date))});
+  e.onchange=()=>{obj.d=e.value};return e;
+}
+const field=(text,control,cls)=>el('label',{className:cls||''},text,control);
+function total(label,id){return el('div',{className:'total'},el('span',{textContent:label}),el('strong',{id}))}
+function paint(id,value,tone){
+  const e=$(id);if(!e)return;
+  e.textContent=TL.format(value);
+  const z=Math.round(value*100)===0;
+  e.classList.remove('good','bad');
+  if(!z&&tone!=='plain')e.classList.add(tone==='cost'?(value>0?'bad':'good'):(value>0?'good':'bad'));
+}
+
+function totals(){
+  if(!data)return;const t=sums(data);
+  paint('net',t.net);paint('tSales',t.sales);paint('tExp',t.exp,'cost');paint('tFixed',t.fixed,'cost');paint('tVar',t.vari,'cost');
+  Object.keys(CATS).forEach(c=>paint('c-'+c,t.cat[c],'cost'));
+  if($('netText'))$('netText').textContent=t.net<0?'Bu ay zarar':'Bu ay net kâr';
+  if($('avg'))$('avg').textContent=t.days?t.days+' gün satış girildi. Günlük ortalama satış: '+TL.format(t.sales/t.days)+'.':'Bu ay henüz satış girilmedi.';
+  if($('warns'))$('warns').replaceChildren(...(t.net<0&&t.sales>0?[el('p',{className:'warn',textContent:'Giderler satışı aşıyor.'})]:[]));
+}
+
+function salesTab(){
+  if(!inMonth(sf.d))sf.d=defaultDay();
+  const amount=input(sf,'v','Günlük satış tutarı',true,false);
+  const note=el('p',{className:'note',textContent:'Günün kasasındaki toplam satışı girin.'});
+  let over=false;
+  const save=button('Kaydet',b=>{
+    if(!inMonth(sf.d)){note.textContent='Bu ayın içinden bir gün seçin.';return}
+    if(num(sf.v)<=0){note.textContent='Önce satış tutarını girin.';return}
+    if(data.sales[sf.d]&&!over){over=true;b.textContent='Evet, değiştir';note.textContent=dayName(sf.d)+' için zaten '+TL.format(num(data.sales[sf.d]))+' girilmiş. Yeni tutarla değiştirilsin mi?';return}
+    const d=sf.d;data.sales[d]=sf.v;sf.v='';changed();render();$('status').textContent=dayName(d)+' satışı kaydedildi.';
+  },'primary');
+  amount.addEventListener('keydown',e=>{if(e.key==='Enter')save.click()});
+  const addCard=card('Günlük satış gir',el('div',{className:'form'},field('Gün',dayInput(sf)),field('Toplam satış (₺)',amount)),save,note);
+  const list=card('Bu ayın satışları');
+  const days=Object.keys(data.sales).sort().reverse();
+  if(!days.length)list.append(el('p',{className:'note',textContent:'Henüz satış yok.'}));
+  days.forEach(d=>list.append(el('div',{className:'row'},el('div',{className:'lbl',textContent:dayName(d)}),
+    input(data.sales,d,dayName(d)+' satışı',true),confirmButton('×','Sil?',()=>{delete data.sales[d];changed();render()}))));
+  list.append(total('Toplam satış','tSales'));
+  return [addCard,list];
+}
+
+function expenseTab(){
+  if(!inMonth(ef.d))ef.d=defaultDay();
+  const sel=el('select',{ariaLabel:'Gider türü'},...Object.entries(CATS).map(([v,t])=>el('option',{value:v,textContent:t})));
+  sel.value=ef.c;sel.onchange=()=>{ef.c=sel.value};
+  const amount=input(ef,'v','Gider tutarı',true,false);
+  const note=el('p',{className:'note'});
+  const add=button('Gideri ekle',()=>{
+    if(!inMonth(ef.d)){note.textContent='Bu ayın içinden bir gün seçin.';return}
+    if(num(ef.v)<=0){note.textContent='Önce tutarı girin.';return}
+    data.exp.push({d:ef.d,c:ef.c,n:ef.n.trim(),v:ef.v});ef.v='';ef.n='';changed();render();$('status').textContent='Gider eklendi.';
+  },'primary');
+  const addCard=card('Gider ekle',el('div',{className:'form'},field('Gün',dayInput(ef)),field('Tutar (₺)',amount),
+    field('Türü',sel,'wide'),field('Açıklama (isteğe bağlı)',input(ef,'n','Açıklama',false,false),'wide')),add,note);
+
+  const fixed=card('Her ay tekrarlanan giderler',el('p',{className:'note',textContent:'Kira gibi sabit giderler. Yeni aya aynı tutarla kendiliğinden geçer.'}));
+  data.fixed.forEach((r,i)=>fixed.append(el('div',{className:'row'},input(r,'n','Gider adı'),input(r,'v',(r.n||'Gider')+' tutarı',true),
+    confirmButton('×','Sil?',()=>{data.fixed.splice(i,1);changed();render()}))));
+  fixed.append(button('+ Sabit gider ekle',()=>{data.fixed.push({n:'',v:''});changed();render()}),total('Sabit giderler','tFixed'));
+
+  const list=card('Bu ayın diğer giderleri');
+  const items=data.exp.map((e,i)=>[e,i]).sort((a,b)=>b[0].d.localeCompare(a[0].d)||b[1]-a[1]);
+  if(!items.length)list.append(el('p',{className:'note',textContent:'Henüz gider yok.'}));
+  items.forEach(([e,i])=>list.append(el('div',{className:'row'},
+    el('div',{className:'lbl'},el('span',{textContent:CATS[e.c]||CATS.diger}),el('small',{textContent:dayShort(e.d)+(e.n?' · '+e.n:'')})),
+    input(e,'v',(CATS[e.c]||'Gider')+' tutarı',true),confirmButton('×','Sil?',()=>{data.exp.splice(i,1);changed();render()}))));
+  list.append(total('Toplam','tVar'));
+  return [addCard,fixed,list];
+}
+
+function summaryTab(){
+  const sum=card('Durum',el('div',{},el('div',{id:'netText'}),el('div',{className:'big',id:'net'})),
+    total('Toplam satış','tSales'),total('Toplam gider','tExp'),el('p',{className:'note',id:'avg'}),el('div',{id:'warns'}));
+  const parts=card('Giderler nereye gidiyor?',total('Sabit giderler (kira vb.)','tFixed'),...Object.entries(CATS).map(([c,t])=>total(t,'c-'+c)));
+  const quick=el('div',{className:'choices'},button('+ Satış gir',()=>{tab='satis';render();scrollTo(0,0)},'primary'),button('+ Gider gir',()=>{tab='gider';render();scrollTo(0,0)}));
+  const from=template&&!data.fixed.some(r=>num(r.v))?[card('Sabit giderler boş',el('p',{className:'note',textContent:'Kira gibi sabit giderleri önceki aydan alabilirsiniz.'}),
+    button('Önceki aydan getir',()=>{data.fixed=JSON.parse(JSON.stringify(template));template=null;changed();render()},'primary'))]:[];
+  return [...from,quick,sum,parts];
+}
+
+function choice(title,prop,options){
+  return el('div',{},el('p',{textContent:title,style:'margin:0 0 6px'}),el('div',{className:'choices'},...Object.entries(options).map(([v,t])=>{
+    const b=button(t,()=>{set[prop]=v;saveSettings()});b.setAttribute('aria-pressed',set[prop]===v);return b})));
+}
+function saveSettings(){theme();render();if(setReady)write('settings',set).catch(()=>{})}
+
+async function backup(note){
+  await flush();
+  const all={};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(P))all[k]=localStorage.getItem(k)}}catch(e){note.textContent='Bu ekranda yedek alınamıyor.';return}
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({kantin:1,data:all})],{type:'application/json'})),download:'kantin-yedek-'+dayKey(new Date())+'.json'});
+  document.body.append(a);a.click();a.remove();note.textContent='Yedek dosyası indirildi. Güvenli bir yere (ör. Google Drive) kaydedin.';
+}
+function restoreCard(){
+  const note=el('p',{className:'note',textContent:'Yedekten yüklerseniz bu telefondaki bilgiler yedektekilerle değiştirilir.'});
+  const file=el('input',{type:'file',accept:'application/json,.json',ariaLabel:'Yedek dosyası'});
+  let parsed=null;
+  const go=confirmButton('Yedeği yükle','Emin misiniz? Tekrar basın',async()=>{
+    if(!parsed){note.textContent='Önce yedek dosyasını seçin.';return}
+    try{await flush();Object.keys(localStorage).filter(k=>k.startsWith(P)).forEach(k=>localStorage.removeItem(k));
+      Object.entries(parsed).forEach(([k,v])=>localStorage.setItem(k,v));location.reload()}
+    catch(e){note.textContent='Yüklenemedi. Tekrar deneyin.'}
+  });
+  file.onchange=async()=>{
+    parsed=null;const f=file.files[0];if(!f)return;
+    try{const j=JSON.parse(await f.text());
+      if(!j||j.kantin!==1||typeof j.data!=='object')throw 0;
+      const ok=Object.entries(j.data).filter(([k,v])=>k.startsWith(P)&&typeof v==='string');
+      parsed=Object.fromEntries(ok);note.textContent='Dosya hazır: '+ok.length+' kayıt. Yüklemek için düğmeye basın.';
+    }catch(e){note.textContent='Bu dosya kantin yedeği değil.'}
+  };
+  return card('Yedekten yükle',file,go,note);
+}
+
+function render(){
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([k,t])=>{const b=button(t,()=>{tab=k;render();scrollTo(0,0)});b.setAttribute('aria-pressed',tab===k);return b}));
+  $('months').hidden=tab==='ayar';
+  const v=$('view');
+  if(tab==='ayar'){
+    const bn=el('p',{className:'note',textContent:'Bilgiler sadece bu telefonda durur. Telefon değişirse ya da silinirse kaybolmasın diye ara ara yedek alın.'});
+    v.replaceChildren(
+      card('Görünüm',choice('Tema rengi','accent',{yesil:'Yeşil',mavi:'Mavi',mor:'Mor',turuncu:'Turuncu',kahve:'Kahve',gri:'Gri'}),
+        choice('Açık / koyu','mode',{auto:'Otomatik',light:'Açık',dark:'Koyu'}),choice('Yazı boyutu','size',{normal:'Normal',buyuk:'Büyük',cok:'Çok büyük'})),
+      card('Yedek al',bn,button('Yedek dosyası indir',()=>backup(bn),'primary')),restoreCard(),
+      ...(data?[card('Bu ayı sıfırla',el('p',{className:'note',textContent:monthName(date)+' ayındaki tüm satış ve giderler silinir.'}),
+        confirmButton('Bu ayı sıfırla','Silmek için tekrar basın',()=>{const f=data.fixed.map(r=>({n:r.n,v:r.v}));data=blank();data.fixed=f;changed();tab='ozet';render()}))]:[]));
+    return;
+  }
+  if(!data){v.replaceChildren();return}
+  v.replaceChildren(...(tab==='ozet'?summaryTab():tab==='satis'?salesTab():expenseTab()));
+  totals();
+}
+
+async function findTemplate(){
+  for(let i=1;i<=12;i++){const m=await store.get(key(shift(date,-i)));if(m&&m.fixed&&m.fixed.length)return m.fixed.map(r=>({n:r.n,v:r.v}))}
+  return null;
+}
+async function load(){
+  const my=++seq;
+  $('month').textContent=monthName(date);data=null;template=null;render();$('status').textContent='Yükleniyor…';
+  try{
+    await flush();
+    if(!store)store=await openStore();
+    if(!setReady){const s=await store.get('settings');Object.assign(set,s||{});setReady=true;theme()}
+    const saved=await store.get(key(date));
+    const tpl=saved?null:await findTemplate();
+    if(my!==seq)return;
+    const auto=!saved&&tpl&&key(date)<=key(new Date());
+    data=saved||blank();
+    if(auto)data.fixed=tpl;else if(!saved)template=tpl;
+    render();$('status').textContent=store.where;
+    if(auto){changed();$('status').textContent='Sabit giderler önceki aydan alındı.'}
+  }catch(e){
+    if(my!==seq)return;
+    $('view').replaceChildren(button('Tekrar dene',load));
+    $('status').textContent='Bilgiler okunamadı. Sayfayı kapatıp yeniden açın.';
+  }
+}
+$('prev').onclick=()=>{flush();date=shift(date,-1);load()};
+$('next').onclick=()=>{flush();date=shift(date,1);load()};
+addEventListener('pagehide',flush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+let today=key(new Date());
+function checkMonth(){
+  const k=key(new Date());if(k===today)return;
+  const was=key(date)===today;today=k;
+  if(was){flush();date=shift(new Date(),0);load()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkMonth()});
+setInterval(checkMonth,60000);
+theme();load();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>

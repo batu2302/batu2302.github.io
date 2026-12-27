@@ -1,0 +1,17 @@
+{
+  "name": "Kantin muhasebe",
+  "short_name": "Kantin",
+  "description": "Kantin için günlük satış, gider, kira ve aylık kâr hesabı.",
+  "lang": "tr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef5f1",
+  "theme_color": "#1f7a4c",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
